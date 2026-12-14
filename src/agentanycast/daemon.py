@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import atexit
+import hashlib
 import logging
 import os
 import platform
@@ -11,6 +12,7 @@ import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import grpc
 import httpx
@@ -39,6 +41,27 @@ _DEFAULT_BASE = Path.home() / ".agentanycast"
 # Daemon binary version — independent of the SDK package version.
 # Update this when a new agentanycast-node release is published.
 _DEFAULT_DAEMON_VERSION = "0.7.2"
+
+
+# Pinned from the node release's checksums.txt and GitHub asset digests.
+_RELEASE_SHA256 = {
+    ("0.7.2", "darwin", "amd64"): (
+        "6966dc390898b9bb4a2d760ab6c1e2c1c69ec923755ce75d313214812ff902ac"
+    ),
+    ("0.7.2", "darwin", "arm64"): (
+        "b01f5ea2b302a762b42d78773859ba36b3e7a500ed08111442a3fe32f69cf9e0"
+    ),
+    ("0.7.2", "linux", "amd64"): "c6fb41049f2b25b9f109b07073fd90f87a44e0e85b932c5646c37f4b2cd2df82",
+    ("0.7.2", "linux", "arm64"): "8ffc9122dd4d5ade67a08f4a47415c9c15c518407a7417548dec8d485d38ac00",
+}
+
+
+def _file_digest(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as binary:
+        for chunk in iter(lambda: binary.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _detect_platform() -> tuple[str, str]:
@@ -133,6 +156,10 @@ class DaemonManager:
         if default_bin.exists():
             return default_bin
 
+        cached, expected = self._release_binary()
+        if cached.is_file() and _file_digest(cached) == expected:
+            return cached
+
         raise DaemonNotFoundError(
             "agentanycastd binary not found.\n"
             "\n"
@@ -143,57 +170,54 @@ class DaemonManager:
             "  4. Or build from source: https://github.com/agentanycast/agentanycast-node#building"
         )
 
-    async def download_binary(self) -> Path:
-        """Download the daemon binary for the current platform."""
-        os_name, arch = _detect_platform()
-        suffix = ".exe" if os_name == "windows" else ""
-        url = _RELEASE_URL.format(version=self._daemon_version, os=os_name, arch=arch)
-
-        dest = self._bin_dir / f"agentanycastd{suffix}"
-        self._bin_dir.mkdir(parents=True, exist_ok=True)
-
-        self._emit(f"Downloading daemon (v{self._daemon_version})...")
-        logger.info("Downloading daemon binary from %s", url)
-        try:
-            async with httpx.AsyncClient(follow_redirects=True) as client:
-                async with client.stream("GET", url) as resp:
-                    resp.raise_for_status()
-                    total = int(resp.headers.get("content-length", 0))
-                    downloaded = 0
-                    last_pct = -1
-                    with open(dest, "wb") as f:
-                        async for chunk in resp.aiter_bytes(chunk_size=65536):
-                            f.write(chunk)
-                            downloaded += len(chunk)
-                            if total > 0:
-                                pct = downloaded * 100 // total
-                                # Emit at every 25% milestone.
-                                milestone = pct // 25 * 25
-                                if milestone > last_pct:
-                                    last_pct = milestone
-                                    if milestone < 100:
-                                        self._emit(f"Downloading daemon... {milestone}%")
-        except httpx.HTTPStatusError as e:
-            if e.response.status_code == 404:
-                raise DaemonNotFoundError(
-                    f"Daemon binary not found at {url} (HTTP 404).\n"
-                    f"Pre-built binaries may not be available for this platform/version.\n"
-                    f"\n"
-                    f"Build from source:\n"
-                    f"  git clone https://github.com/agentanycast/agentanycast-node\n"
-                    f"  cd agentanycast-node && make build\n"
-                    f"  Node(card=card, daemon_path='./bin/agentanycastd')\n"
-                    f"\n"
-                    f"Or place a pre-built binary in: {self._bin_dir}"
-                ) from e
+    def _release_binary(self) -> tuple[Path, str]:
+        system, arch = _detect_platform()
+        expected = _RELEASE_SHA256.get((self._daemon_version, system, arch))
+        if expected is None:
             raise DaemonNotFoundError(
-                f"Failed to download daemon binary from {url}: HTTP {e.response.status_code}"
-            ) from e
+                f"No pinned download for daemon v{self._daemon_version} ({system}/{arch}). "
+                "Supply a verified local binary via daemon_bin or PATH."
+            )
+        name = f"agentanycastd-{self._daemon_version}-{system}-{arch}"
+        return self._bin_dir / name, expected
 
-        dest.chmod(0o755)
+    async def download_binary(self) -> Path:
+        """Publish only a complete, digest-verified binary to the managed cache."""
+        dest, expected = self._release_binary()
+        os_name, arch = _detect_platform()
+        url = _RELEASE_URL.format(version=self._daemon_version, os=os_name, arch=arch)
+        self._bin_dir.mkdir(parents=True, exist_ok=True)
+        self._emit(f"Downloading daemon (v{self._daemon_version})...")
+        with TemporaryDirectory(dir=self._bin_dir) as staging:
+            temporary = Path(staging) / dest.name
+            try:
+                await self._stream_release(url, temporary)
+            except httpx.HTTPError as exc:
+                raise DaemonNotFoundError(
+                    f"Failed to download daemon from {url}: {type(exc).__name__}"
+                ) from exc
+            if _file_digest(temporary) != expected:
+                raise DaemonNotFoundError(f"Daemon SHA-256 mismatch for {dest.name}")
+            temporary.chmod(0o755)
+            temporary.replace(dest)
         self._emit("Daemon binary ready.")
         logger.info("Daemon binary downloaded to %s", dest)
         return dest
+
+    async def _stream_release(self, url: str, temporary: Path) -> None:
+        async with httpx.AsyncClient(follow_redirects=True, timeout=30) as client:
+            async with client.stream("GET", url) as response:
+                response.raise_for_status()
+                total = int(response.headers.get("content-length", 0))
+                last_milestone = 0
+                with temporary.open("wb") as output:
+                    async for chunk in response.aiter_bytes(chunk_size=65536):
+                        output.write(chunk)
+                        if total:
+                            milestone = output.tell() * 4 // total * 25
+                            if last_milestone < milestone < 100:
+                                self._emit(f"Downloading daemon... {milestone}%")
+                                last_milestone = milestone
 
     async def ensure_binary(self) -> Path:
         """Ensure the daemon binary is available, downloading if needed."""

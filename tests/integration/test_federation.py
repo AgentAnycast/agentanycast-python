@@ -60,6 +60,7 @@ class TestFederation:
             resp = grpc_registry_b.DiscoverBySkill(
                 reg_pb2.DiscoverBySkillRequest(
                     skill_id=skill_id,
+                    federated=True,
                 )
             )
             peer_ids = [a.peer_id for a in resp.agents]
@@ -102,6 +103,7 @@ class TestFederation:
             resp = grpc_registry_b.DiscoverBySkill(
                 reg_pb2.DiscoverBySkillRequest(
                     skill_id=skill_a,
+                    federated=True,
                 )
             )
             return peer_a in [a.peer_id for a in resp.agents]
@@ -113,6 +115,7 @@ class TestFederation:
             resp = grpc_registry.DiscoverBySkill(
                 reg_pb2.DiscoverBySkillRequest(
                     skill_id=skill_b,
+                    federated=True,
                 )
             )
             return peer_b in [a.peer_id for a in resp.agents]

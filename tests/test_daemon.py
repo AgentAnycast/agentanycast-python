@@ -208,3 +208,49 @@ class TestStorePath:
     def test_store_path_under_base(self, tmp_path):
         dm = DaemonManager(home=tmp_path / "node1")
         assert dm._store_path == str(tmp_path / "node1" / "data")
+
+
+@pytest.mark.asyncio
+async def test_verified_release_cache(tmp_path, monkeypatch):
+    import hashlib
+
+    from agentanycast import daemon
+
+    payload = b"complete executable"
+    monkeypatch.setattr(daemon, "_detect_platform", lambda: ("linux", "amd64"))
+    monkeypatch.setattr(daemon.shutil, "which", lambda name: None)
+    monkeypatch.setitem(
+        daemon._RELEASE_SHA256, ("0.7.2", "linux", "amd64"), hashlib.sha256(payload).hexdigest()
+    )
+    manager = DaemonManager(home=tmp_path)
+    transfers = []
+
+    async def transfer(url, path):
+        transfers.append(url)
+        path.write_bytes(payload)
+
+    monkeypatch.setattr(manager, "_stream_release", transfer)
+    binary = await manager.ensure_binary()
+    assert binary == await manager.ensure_binary()
+    assert len(transfers) == 1
+    binary.write_bytes(b"changed")
+    assert await manager.ensure_binary() == binary
+    assert len(transfers) == 2
+    assert binary.read_bytes() == payload
+
+    async def incomplete(url, path):
+        path.write_bytes(payload[:3])
+
+    monkeypatch.setattr(manager, "_stream_release", incomplete)
+    with pytest.raises(DaemonNotFoundError, match="SHA-256"):
+        await manager.download_binary()
+    assert binary.read_bytes() == payload
+    assert list(binary.parent.iterdir()) == [binary]
+
+
+@pytest.mark.asyncio
+async def test_unpinned_release_requires_local_binary(tmp_path):
+    manager = DaemonManager(daemon_version="unlisted", home=tmp_path)
+    with pytest.raises(DaemonNotFoundError, match="No pinned download"):
+        await manager.download_binary()
+    assert not (tmp_path / "bin").exists()

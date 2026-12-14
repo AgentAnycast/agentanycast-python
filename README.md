@@ -1,6 +1,6 @@
 # AgentAnycast Python SDK
 
-**Build P2P agents in Python.** Discover, communicate, and collaborate with AI agents across any network -- encrypted, decentralized, NAT-traversing.
+**Build P2P agents in Python.** Exchange tasks with a reachable peer using the local Go daemon. The Private HTTP field kit has a separate installation and support matrix.
 
 [![CI](https://github.com/AgentAnycast/agentanycast-python/actions/workflows/ci.yml/badge.svg)](https://github.com/AgentAnycast/agentanycast-python/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/agentanycast?color=3776AB)](https://pypi.org/project/agentanycast/)
@@ -18,6 +18,10 @@ agentanycast demo
 ```
 
 The daemon downloads automatically on first run. The demo prints the exact command to test it from another terminal.
+
+## Work across assistants
+
+The source preview adds partner agreements, scoped work records and recovery checks. Start with a read-only handoff. The [receipt plugin](receipts/) is optional. [Follow the local walkthrough](https://agentanycast.io/docs/handoff). Registry packages alone do not enable the preview.
 
 ## Quick Start
 
@@ -97,7 +101,7 @@ agentanycast info                        # Show Peer ID, DID, version
 └─────────────┘                               └──────────────┘
 ```
 
-- **LAN** -- agents discover each other via mDNS. Zero configuration.
+- **LAN** -- mDNS can find nearby peers when multicast discovery is enabled and permitted.
 - **WAN** -- deploy a [self-hosted relay](https://github.com/AgentAnycast/agentanycast-relay) and point agents to it.
 - The Go daemon is **auto-downloaded and managed** by the SDK. No manual setup.
 
@@ -213,3 +217,13 @@ mypy src/                  # Type check (strict)
 ## License
 
 [Apache License, Version 2.0](LICENSE)
+
+### Delegated work with limited history (local preview)
+
+Use the matching offline kit and the host-selected private work record. Check
+`agentanycast work status` and its `actions` before responding. A `task-only` snapshot
+displays the original service's state without confirming the last operation. The local
+operator can use `agentanycast work reference` for private reconciliation. Enable
+`AGENTANYCAST_WORK_GRANT` from the first send only with an owner implementing the
+[optional receipt projection](src/agentanycast/delegation.py). The submission plugin
+alone does not supply the owner's execution evidence.

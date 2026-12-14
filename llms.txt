@@ -243,4 +243,4 @@ agentanycast info                    # Node info (PeerID, DID, addresses)
 - [agentanycast-ts](https://github.com/AgentAnycast/agentanycast-ts) — TypeScript SDK
 - [agentanycast-node](https://github.com/AgentAnycast/agentanycast-node) — Go daemon
 - [agentanycast-relay](https://github.com/AgentAnycast/agentanycast-relay) — Relay server
-- [agentanycast-proto](https://github.com/AgentAnycast/agentanycast-proto) — Protobuf definitions
+- [agentanycast/proto](https://github.com/AgentAnycast/agentanycast/tree/main/proto) — Protobuf definitions

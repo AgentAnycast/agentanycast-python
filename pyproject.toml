@@ -49,6 +49,7 @@ agentanycast = "agentanycast.cli.main:main"
 agentanycast-mcp = "agentanycast.mcp_server:main"
 
 [project.optional-dependencies]
+a2a = ["a2a-sdk>=1.4.1,<1.5"]
 crewai = ["crewai>=0.80"]
 langgraph = ["langgraph>=0.2"]
 adk = ["google-adk>=1.0"]
@@ -58,6 +59,7 @@ strands = ["strands-agents>=0.1"]
 pydantic-ai = ["pydantic-ai>=0.1"]
 agno = ["agno>=1.0"]
 mcp = ["agentanycast-mcp>=0.7"]
+mcp-http = ["mcp>=2.3,<2.4"]
 adapters = [
     "crewai>=0.80", "langgraph>=0.2", "google-adk>=1.0", "openai-agents>=0.10",
     "claude-agent-sdk>=0.1", "strands-agents>=0.1", "pydantic-ai>=0.1", "agno>=1.0",

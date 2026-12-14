@@ -39,7 +39,7 @@ class TestBridgeEndpoints:
     """Test HTTP bridge endpoints on node-a."""
 
     def test_bridge_card_endpoint(self, grpc_node_a) -> None:
-        """GET /.well-known/agent.json returns a valid AgentCard JSON."""
+        """GET /.well-known/a2a-agent-card returns a valid AgentCard JSON."""
         # First set a card on node-a so the endpoint has something to return.
         card_name = unique_id("bridge-agent")
         grpc_node_a.SetAgentCard(
@@ -51,7 +51,7 @@ class TestBridgeEndpoints:
             )
         )
 
-        resp = httpx.get(f"{NODE_A_BRIDGE}/.well-known/agent.json", timeout=10)
+        resp = httpx.get(f"{NODE_A_BRIDGE}/.well-known/a2a-agent-card", timeout=10)
         assert resp.status_code == 200
 
         data = resp.json()

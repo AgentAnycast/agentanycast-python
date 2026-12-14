@@ -1,3 +1,11 @@
+FROM node:22-alpine AS web
+WORKDIR /web
+COPY agentanycast-relay/web/package.json agentanycast-relay/web/package-lock.json ./
+RUN npm ci
+COPY agentanycast-relay/web/src/ src/
+COPY agentanycast-relay/web/esbuild.config.js ./
+RUN npm run build && cp src/index.html dist/
+
 # Test runner image for Docker Compose integration tests.
 #
 # Multi-stage build: copy relay and node binaries from their integration images
@@ -7,18 +15,22 @@
 FROM golang:1.25-alpine AS relay-builder
 RUN apk add --no-cache git
 WORKDIR /src
-COPY agentanycast-proto/ /src/agentanycast-proto/
+COPY agentanycast/proto/go.mod agentanycast/proto/go.sum /src/agentanycast/proto/
+COPY agentanycast/proto/gen/go/ /src/agentanycast/proto/gen/go/
 COPY agentanycast-relay/go.mod agentanycast-relay/go.sum /src/agentanycast-relay/
 WORKDIR /src/agentanycast-relay
 RUN go mod download
 COPY agentanycast-relay/ /src/agentanycast-relay/
+COPY --from=web /web/dist/ internal/api/web/
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /relay ./cmd/relay
 
 # Stage 2: Build node binary
 FROM golang:1.25-alpine AS node-builder
 RUN apk add --no-cache git
 WORKDIR /src
-COPY agentanycast-proto/ /src/agentanycast-proto/
+COPY agentanycast/proto/go.mod agentanycast/proto/go.sum /src/agentanycast/proto/
+COPY agentanycast/proto/gen/go/ /src/agentanycast/proto/gen/go/
+COPY agentanycast-identity/ /src/agentanycast-identity/
 COPY agentanycast-node/go.mod agentanycast-node/go.sum /src/agentanycast-node/
 WORKDIR /src/agentanycast-node
 RUN go mod download

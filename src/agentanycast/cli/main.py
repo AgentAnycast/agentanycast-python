@@ -32,8 +32,14 @@ def cli(ctx: click.Context, verbose: bool) -> None:
 
 # Register sub-commands from separate modules.
 from agentanycast.cli.mcp import mcp_cmd  # noqa: E402
+from agentanycast.cli.partner import partner  # noqa: E402
+from agentanycast.cli.tasks import task  # noqa: E402
+from agentanycast.cli.work import work  # noqa: E402
 
+cli.add_command(work)
+cli.add_command(partner)
 cli.add_command(mcp_cmd)
+cli.add_command(task)
 
 
 @cli.command()
