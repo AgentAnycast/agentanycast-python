@@ -49,7 +49,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev,a2a,mcp-http]"
 
       - name: Ruff check
         run: ruff check .
@@ -68,7 +68,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev,a2a,mcp-http]"
 
       - name: Mypy
         run: mypy src/ --exclude '_generated'
@@ -84,7 +84,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install -e ".[dev]" pip-audit
+        run: pip install -e ".[dev,a2a,mcp-http]" pip-audit
 
       - name: Run pip-audit
         run: pip-audit --strict
@@ -104,7 +104,7 @@ jobs:
           cache: pip
 
       - name: Install dependencies
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev,a2a,mcp-http]"
 
       - name: Run unit tests
         run: pytest tests/ -v --cov=agentanycast --cov-report=xml

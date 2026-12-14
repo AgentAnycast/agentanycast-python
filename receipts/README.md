@@ -17,19 +17,30 @@ from a2a.plugins import sequential
 from a2a.utils.task import apply_history_length
 from agentanycast_receipts import A2ASubmissionReceipts, AuthorizedIntent
 
+
 async def authorize(params, context):
     grant = await policy.require_current_grant(params, context)
-    return AuthorizedIntent(grant.stable_subject, context.tenant, grant.capability,
-                            grant.contract_version, grant.effective_constraints)
+    return AuthorizedIntent(
+        grant.stable_subject,
+        context.tenant,
+        grant.capability,
+        grant.contract_version,
+        grant.effective_constraints,
+    )
+
 
 async def lookup(query, context):
     await policy.require_read(query.id, context)
     task = await store.get(query.id, context)
     return apply_history_length(task, query) if task else None
 
+
 receipts = A2ASubmissionReceipts(
-    private_directory / "receipts.db", service_id=stable_service_id,
-    authorize=authorize, get_task=lookup, retry_window_seconds=300,
+    private_directory / "receipts.db",
+    service_id=stable_service_id,
+    authorize=authorize,
+    get_task=lookup,
+    retry_window_seconds=300,
 )
 ```
 

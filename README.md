@@ -37,6 +37,7 @@ card = AgentCard(
 )
 
 async with Node(card=card) as node:
+
     @node.on_task
     async def handle(task):
         text = task.messages[-1].parts[0].text
@@ -146,11 +147,13 @@ agents = await node.discover("translate", tags={"lang": "fr"})
 ```python
 # W3C DID
 from agentanycast.did import peer_id_to_did_key, did_key_to_peer_id
-did = peer_id_to_did_key("12D3KooW...")      # "did:key:z6Mk..."
+
+did = peer_id_to_did_key("12D3KooW...")  # "did:key:z6Mk..."
 pid = did_key_to_peer_id("did:key:z6Mk...")  # "12D3KooW..."
 
 # MCP Tool <-> A2A Skill mapping
 from agentanycast.mcp import mcp_tools_to_agent_card
+
 card = mcp_tools_to_agent_card(mcp_tools, name="MCPAgent")
 
 # A2A v1.0 JSON format

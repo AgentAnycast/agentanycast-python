@@ -41,8 +41,6 @@ try:
 
     _HAS_OTEL = True
 except ImportError:
-    otel_context = None
-    otel_trace = None
     _HAS_OTEL = False
 
 
